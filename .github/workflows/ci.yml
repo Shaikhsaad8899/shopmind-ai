@@ -22,6 +22,17 @@ jobs:
     name: Validate ShopMind AI
     runs-on: ubuntu-latest
 
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
@@ -44,10 +55,19 @@ jobs:
       - name: TypeScript validation
         run: pnpm -r --if-present typecheck
 
+      - name: Validate API test TypeScript
+        run: pnpm --filter api typecheck:test
+
       - name: Run automated tests
         run: pnpm -r --if-present test
         env:
-          CI: true
+          CI: "true"
+
+      - name: Run Redis integration tests
+        run: pnpm --filter api test:integration
+        env:
+          CI: "true"
+          TEST_REDIS_URL: redis://127.0.0.1:6379/15
 
       - name: Build applications
         run: pnpm -r --if-present build

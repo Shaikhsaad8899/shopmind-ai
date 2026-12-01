@@ -2,11 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
 import mongoose from "mongoose";
 import { checkAiService } from "../services/ai.service.js";
-
-export const getHealth = (
-  req: Request,
-  res: Response
-): void => {
+import { checkRedisHealth } from "../config/redis.js";
+export const getHealth = (req: Request, res: Response): void => {
   res.status(200).json({
     success: true,
     message: "ShopMind AI Backend is running",
@@ -19,15 +16,12 @@ export const getHealth = (
 
 export const getReadiness = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   let databaseReady = false;
 
   try {
-    if (
-      mongoose.connection.readyState === 1 &&
-      mongoose.connection.db
-    ) {
+    if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
       await mongoose.connection.db.admin().ping();
       databaseReady = true;
     }
@@ -35,18 +29,30 @@ export const getReadiness = async (
     databaseReady = false;
   }
 
+  const redisReady = await checkRedisHealth();
+
+  const status = !databaseReady
+    ? "unavailable"
+    : !redisReady
+      ? "degraded"
+      : "ready";
+
+  res.set("Cache-Control", "no-store");
+
   res.status(databaseReady ? 200 : 503).json({
     success: databaseReady,
-    status: databaseReady ? "ready" : "unavailable",
+    status,
     dependencies: {
       mongodb: databaseReady ? "connected" : "unavailable",
+      redis: redisReady ? "connected" : "unavailable",
     },
     timestamp: new Date().toISOString(),
   });
 };
+
 export const getAiHealth = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   const requestId = randomUUID();
   const status = await checkAiService(requestId);
@@ -62,5 +68,7 @@ export const getAiHealth = async (
   }[status];
 
   res.set("X-Request-ID", requestId).set("Cache-Control", "no-store");
-  res.status(statusCode).json({ success: status === "healthy", status, requestId });
+  res
+    .status(statusCode)
+    .json({ success: status === "healthy", status, requestId });
 };
