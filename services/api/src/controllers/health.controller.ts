@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
 import mongoose from "mongoose";
+import { checkAiService } from "../services/ai.service.js";
 
 export const getHealth = (
   req: Request,
@@ -41,4 +43,24 @@ export const getReadiness = async (
     },
     timestamp: new Date().toISOString(),
   });
+};
+export const getAiHealth = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const requestId = randomUUID();
+  const status = await checkAiService(requestId);
+  if (status === "timeout" || status === "unavailable") {
+    req.log.warn({ requestId, status }, "AI service health check failed");
+  }
+
+  const statusCode = {
+    healthy: 200,
+    disabled: 503,
+    timeout: 504,
+    unavailable: 502,
+  }[status];
+
+  res.set("X-Request-ID", requestId).set("Cache-Control", "no-store");
+  res.status(statusCode).json({ success: status === "healthy", status, requestId });
 };
