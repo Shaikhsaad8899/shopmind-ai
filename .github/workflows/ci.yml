@@ -52,8 +52,10 @@ jobs:
 
       - name: Verify MongoDB initialization
         run: |
-          init_exit_code="$(docker compose wait mongodb-init)"
-          test "$init_exit_code" = "0"
+          timeout 180s docker compose wait mongodb-init
+          init_id="$(docker compose ps -aq mongodb-init)"
+          test -n "$init_id"
+          test "$(docker inspect --format '{{.State.Status}}:{{.State.ExitCode}}' "$init_id")" = "exited:0"
 
       - name: Verify MongoDB replica set
         run: |
@@ -72,7 +74,7 @@ jobs:
       - name: Validate API test TypeScript
         run: pnpm --filter api typecheck:test
 
-            - name: Run automated tests
+      - name: Run automated tests
         run: pnpm -r --if-present test
         env:
           CI: "true"
