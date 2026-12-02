@@ -1,0 +1,150 @@
+name: shopmind-ai
+
+services:
+  mongodb:
+    image: mongo:8.0
+    container_name: shopmind-mongodb
+    restart: unless-stopped
+
+    command:
+      - mongod
+      - --replSet
+      - rs0
+      - --bind_ip_all
+
+    ports:
+      - "127.0.0.1:27017:27017"
+
+    volumes:
+      - mongo-data:/data/db
+
+    networks:
+      - shopmind-network
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          mongosh --quiet --eval
+          'quit(db.hello().isWritablePrimary && db.hello().setName === "rs0" ? 0 : 1)'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    container_name: shopmind-redis
+    restart: unless-stopped
+
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory-policy
+      - noeviction
+
+    ports:
+      - "127.0.0.1:6379:6379"
+
+    volumes:
+      - redis-data:/data
+
+    networks:
+      - shopmind-network
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+  mongodb-init:
+    image: mongo:8.0
+    container_name: shopmind-mongodb-init
+    restart: "no"
+
+    depends_on:
+      mongodb:
+        condition: service_started
+
+    networks:
+      - shopmind-network
+
+    entrypoint:
+      - /bin/bash
+      - -c
+
+    command:
+      - |
+        set -e
+
+        echo "Waiting for MongoDB..."
+
+        for i in $$(seq 1 60); do
+          if mongosh "mongodb://mongodb:27017/?directConnection=true&serverSelectionTimeoutMS=2000" --quiet \
+            --eval 'quit(db.adminCommand({ping: 1}).ok === 1 ? 0 : 1)'; then
+            break
+          fi
+
+          if [ "$$i" -eq 60 ]; then
+            echo "MongoDB startup timed out."
+            exit 1
+          fi
+
+          sleep 2
+        done
+
+        echo "Checking replica set configuration..."
+
+        mongosh "mongodb://mongodb:27017/?directConnection=true&serverSelectionTimeoutMS=2000" --quiet --eval '
+          try {
+            rs.status();
+            print("Replica set already initialized.");
+          } catch (error) {
+            if (error.code !== 94) {
+              throw error;
+            }
+
+            const result = rs.initiate({
+              _id: "rs0",
+              members: [
+                { _id: 0, host: "mongodb:27017" }
+              ]
+            });
+
+            if (result.ok !== 1) {
+              throw new Error("Replica set initialization failed.");
+            }
+
+            print("Replica set initialized.");
+          }
+        '
+
+        echo "Waiting for MongoDB primary..."
+
+        for i in $$(seq 1 60); do
+          if mongosh "mongodb://mongodb:27017/?directConnection=true&serverSelectionTimeoutMS=2000" --quiet \
+            --eval 'quit(db.hello().isWritablePrimary && db.hello().setName === "rs0" ? 0 : 1)'; then
+            echo "MongoDB replica set is ready."
+            exit 0
+          fi
+
+          sleep 2
+        done
+
+        echo "Replica set initialization timed out."
+        exit 1
+volumes:
+  mongo-data:
+    name: shopmind-mongo-rs-data
+
+  redis-data:
+    name: shopmind-redis-data
+
+networks:
+  shopmind-network:
+    name: shopmind-network
+    driver: bridge
