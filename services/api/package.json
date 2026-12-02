@@ -7,7 +7,13 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "typecheck:test": "tsc --project tsconfig.test.json",
+    "test": "tsx --test tests/unit/cache.service.test.ts",
+    "test:unit": "tsx --test tests/unit/cache.service.test.ts",
+    "test:integration": "tsx --test tests/integration/cache.service.test.ts",
+    "test:all": "pnpm test:unit && pnpm test:integration",
+    "test:smoke": "tsx scripts/cache-smoke.ts"
   },
   "keywords": [],
   "author": "",
@@ -17,7 +23,7 @@
     "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/node": "^20.19.43",
+    "@types/node": "26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   },
@@ -31,6 +37,7 @@
     "mongoose": "^9.13.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "redis": "^6.4.0",
     "zod": "^4.6.7"
   }
 }
