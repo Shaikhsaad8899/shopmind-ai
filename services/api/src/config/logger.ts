@@ -10,6 +10,7 @@ export const logger = pino({
     paths: [
       "req.headers.authorization",
       "req.headers.cookie",
+      "req.headers['x-csrf-token']",
       "res.headers.set-cookie",
     ],
     censor: "[REDACTED]",

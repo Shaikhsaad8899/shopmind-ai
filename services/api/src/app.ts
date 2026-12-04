@@ -6,6 +6,7 @@ import rateLimit from "express-rate-limit";
 import { pinoHttp } from "pino-http";
 
 import { env } from "./config/env.js";
+import { AUTH_RATE_LIMITS } from "./constants/auth.constants.js";
 import { logger } from "./config/logger.js";
 import apiRoutes from "./routes/index.js";
 import { errorHandler } from "./middleware/error.middleware.js";
@@ -35,8 +36,8 @@ app.use(
 // Rate limiting
 app.use(
   rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 100,
+    windowMs: AUTH_RATE_LIMITS.GLOBAL.WINDOW_MS,
+    limit: AUTH_RATE_LIMITS.GLOBAL.MAX_REQUESTS,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: {
