@@ -615,7 +615,7 @@ Implemented foundation:
 
 ### Sprint 2 - Authentication and Authorization
 
-Status: In Progress.
+Status: Completed.
 
 Current infrastructure preparation:
 
@@ -630,7 +630,7 @@ Current infrastructure preparation:
 - Cross-platform line-ending configuration.
 - CI infrastructure configuration.
 
-Upcoming implementation:
+Implemented authentication:
 
 - User management foundation.
 - Customer authentication.
@@ -641,6 +641,14 @@ Upcoming implementation:
 - Authentication session management.
 - Authentication security controls.
 - Automated authentication testing.
+
+### Sprint 3 - Storefront and Admin Authentication
+
+- Storefront registration and sign-in at `/register` and `/login`. Account details are at `/account`.
+- Admin sign-in at `/login` and the authenticated admin dashboard at `/dashboard`.
+- Both apps restore sessions after reload, refresh access when needed, and support signing out of one or all sessions.
+
+Use `http://localhost:3000` for the storefront and `http://localhost:3001` for admin. Both apps default to `http://localhost:4000` for the API. To override it, set `NEXT_PUBLIC_API_URL` to the API origin in each app before starting or building Next.js. Set the API's `STOREFRONT_URL` and `ADMIN_URL` to the exact browser origins. Use the same hostname convention locally and HTTPS origins on the same site for deployment so browsers can send the API's session cookies.
 
 ## Version
 
